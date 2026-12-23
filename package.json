@@ -1,0 +1,30 @@
+{
+  "name": "sunday-trip-journal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A private family travel journal with a NestJS API and React frontend.",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c green,cyan \"npm run start:dev -w @stj/api\" \"npm run dev -w @stj/web\"",
+    "build": "npm run build -w @stj/api && npm run build -w @stj/web",
+    "db:up": "docker compose up -d --wait db",
+    "db:down": "docker compose down",
+    "db:test:up": "docker compose up -d --wait db-test",
+    "db:migrate": "npm run migrate -w @stj/api",
+    "seed:admin": "npm run seed:admin -w @stj/api",
+    "seed:demo": "npm run seed:demo -w @stj/api",
+    "test": "npm run test:api && npm run test:web",
+    "test:api": "npm run db:test:up && npm run test -w @stj/api",
+    "test:web": "npm run test -w @stj/web"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "playwright-core": "^1.66.1",
+    "sharp": "^0.35.6"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
