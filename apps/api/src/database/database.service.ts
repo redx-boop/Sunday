@@ -12,7 +12,7 @@ export class DatabaseService implements OnModuleDestroy {
     this.pool = new Pool({
       connectionString: config.getOrThrow<string>('DATABASE_URL'),
       ssl: sslEnabled ? { rejectUnauthorized: false } : false,
-      max: 10,
+      max: Number(config.get('DATABASE_POOL_MAX') ?? 10),
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 10_000,
       application_name: 'sunday-trip-journal-api',

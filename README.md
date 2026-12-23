@@ -419,6 +419,7 @@ These PINs are demo values for local use only. Never reuse them for a real journ
 | `PORT` | `3001` | API listen port. |
 | `DATABASE_URL` | local Postgres URL | For Supabase use the session pooler or direct connection string. |
 | `DATABASE_SSL` | `false` | Set `true` for Supabase or other TLS-required databases. |
+| `DATABASE_POOL_MAX` | `10` | Connections kept per API process. Use `3`–`5` on serverless hosts such as Vercel. |
 | `JWT_ACCESS_SECRET` | — | Required, at least 32 characters. Also keys local upload URL signatures. Rotating it signs everyone out and invalidates outstanding local photo links. |
 | `JWT_ACCESS_TTL_SECONDS` | `600` | 60–86400. |
 | `REFRESH_TOKEN_TTL_DAYS` | `14` | 1–90. |
@@ -480,7 +481,8 @@ Recommended production shape: Supabase for PostgreSQL and private Storage, the N
 
 ### 2. API service
 
-Build from the repository root (`npm ci && npm run build`) and run `npm run start -w @stj/api` (the compiled entry is `apps/api/dist/main.js`). Serve it over HTTPS behind one reverse proxy/load balancer and set `TRUST_PROXY` so client IPs are correct. Set the health check to `GET /api/health`. Keep `NODE_ENV=production`; do not run the demo seed. Swagger stays off unless you set `SWAGGER_ENABLED=true`.
+On Vercel, use the separate project settings described in [Vercel: two projects](#vercel-two-projects-from-this-repository).
+On a long-lived Node host, build from the repository root (`npm ci && npm run build`) and run `npm run start -w @stj/api` (the compiled entry is `apps/api/dist/main.js`). Serve it over HTTPS behind one reverse proxy/load balancer and set `TRUST_PROXY` so client IPs are correct. Set the health check to `GET /api/health`. Keep `NODE_ENV=production`; do not run the demo seed. Swagger stays off unless you set `SWAGGER_ENABLED=true`.
 
 Authentication cookies cross-site rules matter:
 
@@ -489,7 +491,43 @@ Authentication cookies cross-site rules matter:
 
 ### 3. Web app
 
-Set `VITE_API_BASE_URL` to the public API base (for example `https://api.example.com/api`) at build time, then run `npm run build -w @stj/web` and publish `apps/web/dist` as a static SPA with a rewrite of unknown paths to `/index.html` (client-side routes such as `/journal/:id/edit` need this). If the SPA and API share an origin through a reverse proxy, `VITE_API_BASE_URL=/api` works and CORS is not needed.
+Set `VITE_API_BASE_URL` to the public API base (for example `https://api.example.com/api`) at build time. Then run `npm run build -w @stj/web` and publish `apps/web/dist` as a static SPA with a rewrite of unknown paths to `/index.html` (client-side routes such as `/journal/:id/edit` need this). If the SPA and API share an origin through a reverse proxy, `VITE_API_BASE_URL=/api` works and CORS is not needed.
+
+### Vercel: two projects from this repository
+
+Each app is its own Vercel project. Both projects use the single lockfile at the repository root. The install commands in the app `vercel.json` files install only that app, so npm never runs a second install from the workspace root.
+
+Backend project (NestJS API):
+
+| Setting | Value |
+| --- | --- |
+| Root Directory | `apps/api` |
+| Framework Preset | `NestJS` (declared in `apps/api/vercel.json`) |
+| Install Command | `npm ci --workspace=@stj/api` |
+| Build Command | leave the default; Vercel builds `src/main.ts` as one function |
+| Output Directory | leave the default |
+| Node.js Version | `22.x` (from `engines` in the root `package.json`) |
+
+Backend environment variables: all of [API (`apps/api/.env`)](#api-appsapienv) with `NODE_ENV=production`, `DATABASE_SSL=true`, `TRUST_PROXY=1`, `DATABASE_POOL_MAX=3`, `CORS_ORIGINS` set to the exact web origin, and `STORAGE_DRIVER=supabase`. Keep `SUPABASE_SERVICE_ROLE_KEY` here only. Swagger stays off unless you set `SWAGGER_ENABLED=true`.
+
+Frontend project (React + Vite):
+
+| Setting | Value |
+| --- | --- |
+| Root Directory | `apps/web` |
+| Framework Preset | `Vite` |
+| Install Command | `npm ci --workspace=@stj/web` |
+| Build Command | `npm run build --workspace=@stj/web` |
+| Output Directory | `dist` |
+
+Frontend environment variable: `VITE_API_BASE_URL=https://<backend-project>.vercel.app/api` (build-time, no trailing slash). Client-side routes fall back to `index.html` through the rewrite in `apps/web/vercel.json`.
+
+Vercel notes:
+
+- The app `vercel.json` files set these values. If an earlier attempt left an Install Command or Output Directory in the project dashboard, clear it so the two settings do not disagree.
+- Run `npm run migrate:prod -w @stj/api` and `npm run seed:admin:prod -w @stj/api` from your machine against the Supabase database, with `apps/api/.env` pointing at production. Never run the demo seed against a real journal.
+- Two `*.vercel.app` hosts are different sites, so the refresh cookie needs `COOKIE_SAMESITE=none`. The config validator also requires a secure cookie, which production gives you by default. For a simpler setup, put both apps under one site with custom domains (for example `journal.example.com` and `api.journal.example.com`) and keep `COOKIE_SAMESITE=lax`.
+- Vercel Functions accept request bodies up to 4.5 MB. The API allows photos up to 8 MB, so larger uploads fail on Vercel and work on a long-lived host. Keep photos under 4.5 MB, or raise the limit only if you move uploads off the function.
 
 ### Production checklist
 

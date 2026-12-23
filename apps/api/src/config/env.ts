@@ -8,6 +8,7 @@ const envSchema = z
     PORT: z.coerce.number().int().min(1).max(65535).default(3001),
     DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
     DATABASE_SSL: booleanString.default('false'),
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
     JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
     JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(600),
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(14),
